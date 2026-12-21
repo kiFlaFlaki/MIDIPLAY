@@ -10,7 +10,6 @@ Created by **kiFla · 2026**.
 
 ## Features
 
-- Native 256 × 192 WRX introduction with ZX81TERM-style 5 × 7 pixel lettering and a two-octave MIDI keyboard illustration. Press any key to continue.
 - Standard MIDI File (SMF) formats 0 and 1, with up to 32 tracks.
 - Supports all 16 MIDI channels on the physical MIDI OUT port.
 - Tempo changes, PPQN timing and MIDI running status.
