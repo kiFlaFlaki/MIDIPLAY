@@ -47,7 +47,7 @@ static uint16_t cache_capacity, ring_capacity;
 static uint8_t cache_dir[8], cache_name[17];
 static uint16_t cache_used, cache_cursor, cache_chunks, cache_chunk;
 static uint16_t disk_offset, disk_length;
-static bool cache_created;
+static bool cache_created, load_cancelled;
 
 static uint8_t zx_char(char c)
 {
@@ -306,6 +306,10 @@ static bool spill_cache(bool reopen)
         uint8_t amount = remaining > 192 ? 192 : (uint8_t)remaining;
         if (amount > span)
             amount = (uint8_t)span;
+        if (stop_requested()) {
+            load_cancelled = true;
+            return false;
+        }
         if (!upload(source, amount) || command(PORT_SAVE, amount) != XP_OK)
             return false;
         offset += amount;
@@ -459,10 +463,6 @@ uint16_t clock_frames(void)
     return *(volatile uint16_t *)0x4034;
 }
 
-bool stop_requested(void)
-{
-    return !(port_in(0xfdfe) & 2) || !(port_in(0x7ffe) & 1);
-}
 
 static char key(void)
 {
@@ -810,6 +810,7 @@ static void load_selected(void)
         return;
     }
 opened:
+    load_cancelled = false;
     clear_body();
     heading("LOAD MIDI");
     show_name(3, 2, loaded_title, 0);
@@ -824,6 +825,8 @@ opened:
         else if (!close_file())
             result = MIDI_IO_ERROR;
     }
+    if (load_cancelled)
+        result = MIDI_STOPPED;
     video_set(frame_rate == 60 ? 0x1f19 : 0x3719);
     status = result == MIDI_STOPPED ? "LOAD CANCELLED" : result_text(result);
     ready = result == MIDI_OK;

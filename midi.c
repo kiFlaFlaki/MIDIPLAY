@@ -60,34 +60,57 @@ static uint16_t division;
 static MidiResult error;
 static uint8_t packet[PACKET_SIZE], packet_count;
 
-/* pos is the end of the cached range; advancing within it costs one byte. */
+/* A cached read normally needs only the index and the buffer pointer.
+   Keep the more expensive SD refill in a separate routine. */
+#ifdef __SDCC
+_Static_assert(offsetof(Track, count) == 17, "Z80 track count offset");
+_Static_assert(offsetof(Track, index) == 18, "Z80 track index offset");
+_Static_assert(offsetof(Track, tempo) == 13, "Z80 track tempo offset");
+_Static_assert(offsetof(Track, running) == 19, "Z80 track running status offset");
+_Static_assert(offsetof(Track, message) == 20, "Z80 track message offset");
+_Static_assert(offsetof(Track, length) == 23, "Z80 track message length offset");
+extern int16_t midi_byte(Track *t);
+extern bool midi_next_event(Track *t);
+#define byte midi_byte
+#define next_event midi_next_event
+#else
+#define next_event midi_next_event_slow
+#endif
+
+int16_t midi_refill_byte(Track *t)
+{
+    uint32_t remaining;
+    uint8_t length;
+    if (error != MIDI_OK)
+        return -1;
+    if (t->pos == t->end) {
+        error = MIDI_INVALID;
+        return -1;
+    }
+    if (stop_requested()) {
+        error = MIDI_STOPPED;
+        return -1;
+    }
+    remaining = t->end - t->pos;
+    length = remaining < cache_size ? (uint8_t)remaining : cache_size;
+    if (!sd_read_at(t->pos, t->cache, length)) {
+        error = MIDI_IO_ERROR;
+        return -1;
+    }
+    t->pos += length;
+    t->index = 1;
+    t->count = length;
+    return t->cache[0];
+}
+
+#ifndef __SDCC
 static int16_t byte(Track *t)
 {
-    if (t->index == t->count) {
-        uint32_t remaining;
-        uint8_t length;
-        if (error != MIDI_OK)
-            return -1;
-        if (t->pos == t->end) {
-            error = MIDI_INVALID;
-            return -1;
-        }
-        if (stop_requested()) {
-            error = MIDI_STOPPED;
-            return -1;
-        }
-        remaining = t->end - t->pos;
-        length = remaining < cache_size ? (uint8_t)remaining : cache_size;
-        if (!sd_read_at(t->pos, t->cache, length)) {
-            error = MIDI_IO_ERROR;
-            return -1;
-        }
-        t->pos += length;
-        t->index = 0;
-        t->count = length;
-    }
+    if (t->index == t->count)
+        return midi_refill_byte(t);
     return t->cache[t->index++];
 }
+#endif
 
 static uint32_t logical_position(const Track *t)
 {
@@ -149,7 +172,7 @@ static void reset_track(Track *t)
     t->ended = false;
 }
 
-static bool next_event(Track *t)
+bool midi_next_event_slow(Track *t)
 {
     uint32_t delta = variable_length(t);
     int16_t first = byte(t);

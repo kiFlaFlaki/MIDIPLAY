@@ -4,6 +4,8 @@
 .globl _port_in, _port_out, _write_buffer, _read_buffer, _video_set, _writable, _video_hires
 .globl _intro_unpack, _intro_packed
 .globl _midi_pick_track, _midi_merge_tick, _midi_track_buffers
+.globl _midi_byte, _midi_refill_byte, _midi_next_event, _midi_next_event_slow
+.globl _stop_requested
 
 .area _CODE
 
@@ -315,6 +317,153 @@ video_request:
     .dw 0
 video_margin:
     .db 55
+
+; SDCC call(1): track pointer in HL, signed 16-bit return in DE.
+; Only the boundary case needs the C refill routine.
+_midi_byte:
+    ld de,#17
+    add hl,de
+    ld a,(hl)
+    inc hl
+    cp (hl)
+    jr z,byte_refill
+    ld c,(hl)
+    inc (hl)
+    ld de,#6
+    add hl,de
+    ld e,(hl)
+    inc hl
+    ld d,(hl)
+    ld l,c
+    ld h,#0
+    add hl,de
+    ld e,(hl)
+    ld d,#0
+    ret
+byte_refill:
+    ld de,#-18
+    add hl,de
+    jp _midi_refill_byte
+
+; Poll the S and SPACE keyboard rows directly. Return a C bool in A.
+_stop_requested:
+    ld bc,#0xfdfe
+    in a,(c)
+    bit 1,a
+    jr z,stop_pressed
+    ld b,#0x7f
+    in a,(c)
+    and #1
+    xor #1
+    ret
+stop_pressed:
+    ld a,#1
+    ret
+
+; Most channel events have a one-byte delta and are wholly cached.
+; Decode them directly, falling back without modifying the track if the
+; event crosses a cache boundary, uses a long delta, is meta/SysEx, is
+; invalid, or would overflow the accumulated tick.
+_midi_next_event:
+    push iy
+    push hl
+    pop iy
+    ld a,17 (iy)
+    sub 18 (iy)
+    cp #4
+    jp c,event_slow
+    ld l,24 (iy)
+    ld h,25 (iy)
+    ld e,18 (iy)
+    ld d,#0
+    add hl,de
+    ld c,(hl)
+    bit 7,c
+    jp nz,event_slow
+    inc hl
+    ld b,(hl)
+    bit 7,b
+    jr z,event_running
+    ld a,b
+    cp #0xf0
+    jp nc,event_slow
+    inc hl
+    ld d,(hl)
+    bit 7,d
+    jp nz,event_slow
+    ld a,#3
+    jr event_kind
+event_running:
+    ld d,b
+    ld b,19 (iy)
+    ld a,b
+    cp #0x80
+    jp c,event_slow
+    cp #0xf0
+    jp nc,event_slow
+    ld a,#2
+event_kind:
+    push af
+    ld a,b
+    and #0xe0
+    cp #0xc0
+    jr z,event_two
+    inc hl
+    ld e,(hl)
+    bit 7,e
+    jr nz,event_bad_data
+    pop af
+    inc a
+    ld l,#3
+    jr event_commit
+event_two:
+    pop af
+    ld l,#2
+event_commit:
+    ld h,a
+    ; Preflight the only possible 32-bit overflow before changing the tick.
+    ld a,1 (iy)
+    add a,c
+    jr nc,event_tick
+    ld a,2 (iy)
+    and 3 (iy)
+    and 4 (iy)
+    inc a
+    jp z,event_slow
+    ld a,1 (iy)
+    add a,c
+event_tick:
+    ld 1 (iy),a
+    jr nc,event_store
+    inc 2 (iy)
+    jr nz,event_store
+    inc 3 (iy)
+    jr nz,event_store
+    inc 4 (iy)
+event_store:
+    ld a,18 (iy)
+    add a,h
+    ld 18 (iy),a
+    ld 19 (iy),b
+    ld 20 (iy),b
+    ld 21 (iy),d
+    ld 22 (iy),e
+    ld 23 (iy),l
+    xor a
+    ld 13 (iy),a
+    ld 14 (iy),a
+    ld 15 (iy),a
+    ld 16 (iy),a
+    inc a
+    pop iy
+    ret
+event_bad_data:
+    pop af
+event_slow:
+    push iy
+    pop hl
+    pop iy
+    jp _midi_next_event_slow
 
 ; Share the track arena: place each read buffer after active descriptors.
 ; Stack arguments are first, limit, buffer length; cache pointer is at +24.

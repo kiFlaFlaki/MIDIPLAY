@@ -92,6 +92,15 @@ The destination must be a new directory. The utility copies MIDI files and subdi
 
 Loading a MIDI file validates it, merges its tracks and calculates timestamped MIDI packets before playback starts. Events due during the same video frame are grouped. Playback uses a read-ahead cache and a compact screen to leave processing time for MIDI output.
 
+Version 1.0.2 accelerates cached MIDI event decoding and SD buffer reads, with more responsive cancellation during preparation. The following PAL emulator measurements compare file preparation with version 1.0.1.
+
+| Test file | v1.0.1 | v1.0.2 |
+| --- | ---: | ---: |
+| 1 track, 4 KB | 11.7 s | 8.9 s |
+| 8 aligned tracks, 20 KB | 39.0 s | 24.8 s |
+| 8 staggered tracks, 20 KB | 53.9 s | 39.6 s |
+| 16 staggered tracks, 20 KB | 61.6 s | 47.7 s |
+
 On the low RAM mapping, up to 12 KiB of prepared timing packets can be buffered in RAM. The high mapping provides a 4 KiB packet cache. For larger files, MIDIPLAY creates unique temporary `MPxxxx` directories at the SD root and reads the prepared segments sequentially. These directories are cleaned up when another file is loaded or the program exits. A hardware reset can leave temporary cache directories behind.
 
 Generated emulator tests used multi-track files with 5,120 MIDI messages. The 32-track test transmitted the messages in approximately 9.91 seconds for a passage expected to last 9.94 seconds, using both ZXpand RAM mappings. The physical ZX81 has also been used to check the WRX introduction and MIDI playback. The 31,250-baud serial link and SD card access set the practical limits for extremely dense MIDI passages.
