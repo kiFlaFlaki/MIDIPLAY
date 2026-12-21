@@ -21,6 +21,18 @@ Created by **kiFla · 2026**.
 - Sustain-off, all-notes-off and all-sound-off on stop or completion.
 - Optional long-filename title index for the SD card.
 
+## Screenshots
+
+| SD card browser | MIDI player |
+| --- | --- |
+| ![SD card browser with MIDI files and directories](browser-screenshot.png) | ![MIDI player ready to play a file](player-screenshot.png) |
+
+**Playback in progress**
+
+![MIDI playback with elapsed and total time and a progress bar](playback-screenshot.png)
+
+Screenshots captured in the ZX81 emulator using an example MIDI collection.
+
 ## Hardware requirements
 
 - Sinclair ZX81 or compatible Timex/Sinclair TS1000.
