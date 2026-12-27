@@ -138,3 +138,5 @@ cc -std=c99 -Wall -Wextra -Werror midi.c test_midi.c -o midi_test
 ## License
 
 MIDIPLAY is released under the [MIT License](LICENSE). The ZX0 decoder in `start.s` is by Einar Saukas and Urusergi and keeps its own [BSD 3-Clause license](ZX0-LICENSE.txt).
+
+The WRX display routine in `start.s` (`wrx_rows` and `wrx_pixels`) is also not covered by the MIT License. It closely follows [`zx81_hrg.asm`](https://github.com/z88dk/z88dk/blob/master/lib/target/zx81/classic/zx81_hrg.asm) from z88dk, which credits Wilf Rigter, Matthias Swatosch and Stefano Bodrato. z88dk is distributed under the [Clarified Artistic License](Z88DK-LICENSE.txt).

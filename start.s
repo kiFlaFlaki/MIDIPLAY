@@ -251,7 +251,14 @@ select_display:
 
 ; WRX raster. A mirrored instruction stream supplies 32 display bytes
 ; from the I/R refresh address, and each scanline takes 207 T-states.
-; Adapted to the player's ROM-timed frame and border handling.
+; NOTICE: wrx_rows and wrx_pixels closely follow HRG_handler and
+; HRG_LineStart in z88dk's zx81_hrg.asm (WRX technique by Wilf Rigter,
+; HRG_Tool by Matthias Swatosch, handler changes by Stefano Bodrato).
+; https://github.com/z88dk/z88dk/blob/master/lib/target/zx81/classic/zx81_hrg.asm
+; They are not covered by this project's MIT license. z88dk's terms are in
+; Z88DK-LICENSE.txt. Changed for MIDIPLAY in December 2026: adjusted left
+; delay for the mode-dispatch JR, 192 lines only, a relocatable bitmap base
+; and the player's own border and frame handling.
 wrx_rows:
     ; Account for the 12 T-state mode-dispatch JR before this entry.
     ld b,#5
