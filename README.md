@@ -135,3 +135,6 @@ cc -std=c99 -Wall -Wextra -Werror midi.c test_midi.c -o midi_test
 - The embedded introduction uses the [ZX0](https://github.com/einar-saukas/ZX0) standard Z80 decoder by Einar Saukas and Urusergi.
 - Emulator validation using [eighty-three](https://github.com/alffcpu/eighty-three).
 
+## License
+
+MIDIPLAY is released under the [MIT License](LICENSE). The ZX0 decoder in `start.s` is by Einar Saukas and Urusergi and keeps its own [BSD 3-Clause license](ZX0-LICENSE.txt).
